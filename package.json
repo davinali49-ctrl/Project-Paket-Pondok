@@ -8,7 +8,7 @@
     "petugas": "node reset_password.js",
     "db:generate": "node scripts/prisma-cli.js generate",
     "db:studio": "node scripts/prisma-cli.js studio",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "repository": {
     "type": "git",

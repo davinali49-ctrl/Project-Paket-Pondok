@@ -3,6 +3,7 @@ const router = express.Router();
 const prisma = require('../config/prisma');
 const { requireLogin } = require('../middleware/auth');
 const { logAktivitas } = require('../utils/aktivitas');
+const { teks, idPositif, noHp, jenisKelamin, pertama } = require('../utils/validasi');
 
 // Semua route santri hanya boleh diakses setelah login
 router.use(requireLogin);
@@ -15,6 +16,24 @@ function ambilNilai(body) {
         jenis_kelamin: (body.jenis_kelamin || '').trim(),
         keterangan: (body.keterangan || '').trim()
     };
+}
+
+function validasiForm(nilai) {
+    return pertama(
+        teks(nilai.nama_santri, { nama: 'Nama santri', max: 100, wajib: true }),
+        idPositif(nilai.asrama, 'Asrama'),
+        noHp(nilai.no_hp),
+        jenisKelamin(nilai.jenis_kelamin),
+        teks(nilai.keterangan, { nama: 'Keterangan', max: 1000 })
+    );
+}
+
+async function cekAsrama(idAsrama) {
+    const asrama = await prisma.asrama.findUnique({
+        where: { idAsrama },
+        select: { idAsrama: true }
+    });
+    return asrama ? null : 'Asrama tidak ditemukan.';
 }
 
 async function daftarAsramaForm() {
@@ -78,14 +97,28 @@ router.get('/santri/tambah', async (req, res) => {
 // Simpan Santri Baru
 router.post('/santri', async (req, res) => {
     const nilai = ambilNilai(req.body);
-    const idAsrama = nilai.asrama ? Number(nilai.asrama) || null : null;
+    const error = validasiForm(nilai);
+    const idAsrama = Number(nilai.asrama);
 
-    if (!nilai.nama_santri || !idAsrama) {
+    if (!error) {
+        const errorRelasi = await cekAsrama(idAsrama);
+        if (errorRelasi) {
+            return res.status(400).render('santri/form', {
+                mode: 'tambah',
+                santri: null,
+                daftarAsrama: await daftarAsramaForm(),
+                error: errorRelasi,
+                nilai
+            });
+        }
+    }
+
+    if (error) {
         return res.status(400).render('santri/form', {
             mode: 'tambah',
             santri: null,
             daftarAsrama: await daftarAsramaForm(),
-            error: 'Nama santri dan asrama wajib diisi.',
+            error,
             nilai
         });
     }
@@ -127,14 +160,28 @@ router.post('/santri/:id', async (req, res) => {
     if (!Number.isInteger(id)) return res.redirect('/santri');
 
     const nilai = ambilNilai(req.body);
-    const idAsrama = nilai.asrama ? Number(nilai.asrama) || null : null;
+    const error = validasiForm(nilai);
+    const idAsrama = Number(nilai.asrama);
 
-    if (!nilai.nama_santri || !idAsrama) {
+    if (!error) {
+        const errorRelasi = await cekAsrama(idAsrama);
+        if (errorRelasi) {
+            return res.status(400).render('santri/form', {
+                mode: 'edit',
+                santri: { id_santri: id, ...nilai },
+                daftarAsrama: await daftarAsramaForm(),
+                error: errorRelasi,
+                nilai
+            });
+        }
+    }
+
+    if (error) {
         return res.status(400).render('santri/form', {
             mode: 'edit',
             santri: { id_santri: id, ...nilai },
             daftarAsrama: await daftarAsramaForm(),
-            error: 'Nama santri dan asrama wajib diisi.',
+            error,
             nilai
         });
     }

@@ -4,6 +4,7 @@ const prisma = require('../config/prisma');
 const { requireLogin } = require('../middleware/auth');
 const { logAktivitas } = require('../utils/aktivitas');
 const { datePrismaDariInput, datePrismaSekarang, dateLokalDariPrisma } = require('../utils/tanggal');
+const { teks, idPositif, idOpsional, tanggalDiterima, pertama } = require('../utils/validasi');
 
 // Semua route paket hanya boleh diakses setelah login
 router.use(requireLogin);
@@ -46,9 +47,32 @@ function ambilNilai(body) {
 }
 
 function cekValidasi(nilai) {
-    if (!nilai.nama_pada_paket) return 'Nama pada paket wajib diisi.';
-    if (!nilai.ekspedisi) return 'Ekspedisi wajib diisi.';
-    if (!nilai.tanggal_diterima) return 'Tanggal diterima wajib diisi.';
+    const santri = idOpsional(nilai.id_santri, 'Santri pemilik');
+    return pertama(
+        teks(nilai.nama_pada_paket, { nama: 'Nama pada paket', max: 100, wajib: true }),
+        teks(nilai.no_resi, { nama: 'No. resi', max: 100 }),
+        idPositif(nilai.ekspedisi, 'Ekspedisi'),
+        tanggalDiterima(nilai.tanggal_diterima),
+        santri.error,
+        teks(nilai.keterangan, { nama: 'Keterangan', max: 1000 })
+    );
+}
+
+async function cekRelasi(nilai) {
+    const ekspedisi = await prisma.ekspedisi.findUnique({
+        where: { idEkspedisi: Number(nilai.ekspedisi) },
+        select: { idEkspedisi: true }
+    });
+    if (!ekspedisi) return 'Ekspedisi tidak ditemukan.';
+
+    const idSantri = idOpsional(nilai.id_santri, 'Santri pemilik').nilai;
+    if (idSantri) {
+        const santri = await prisma.santri.findUnique({
+            where: { idSantri },
+            select: { idSantri: true }
+        });
+        if (!santri) return 'Santri pemilik tidak ditemukan.';
+    }
     return null;
 }
 
@@ -74,7 +98,8 @@ router.get('/paket/tambah', async (req, res) => {
 // Simpan Paket Baru
 router.post('/paket', async (req, res) => {
     const nilai = ambilNilai(req.body);
-    const error = cekValidasi(nilai);
+    let error = cekValidasi(nilai);
+    if (!error) error = await cekRelasi(nilai);
 
     if (error) {
         const { santri, ekspedisi } = await dataForm();
@@ -83,7 +108,7 @@ router.post('/paket', async (req, res) => {
         });
     }
 
-    const idSantri = nilai.id_santri ? Number(nilai.id_santri) || null : null;
+    const idSantri = idOpsional(nilai.id_santri, 'Santri pemilik').nilai;
     const idEkspedisi = Number(nilai.ekspedisi);
     const hasil = await prisma.paket.create({
         data: {
@@ -119,7 +144,8 @@ router.post('/paket/:id', async (req, res) => {
     if (!Number.isInteger(id)) return res.redirect('/dashboard');
 
     const nilai = ambilNilai(req.body);
-    const error = cekValidasi(nilai);
+    let error = cekValidasi(nilai);
+    if (!error) error = await cekRelasi(nilai);
 
     if (error) {
         const { santri, ekspedisi } = await dataForm();
@@ -130,7 +156,7 @@ router.post('/paket/:id', async (req, res) => {
         });
     }
 
-    const idSantri = nilai.id_santri ? Number(nilai.id_santri) || null : null;
+    const idSantri = idOpsional(nilai.id_santri, 'Santri pemilik').nilai;
     const idEkspedisi = Number(nilai.ekspedisi);
     await prisma.paket.update({
         where: { idPaket: id },
@@ -156,6 +182,14 @@ router.post('/paket/:id/ambil', async (req, res) => {
 
     if (!Number.isInteger(id) || !namaPengambil || !JENIS_PENGAMBILAN.includes(jenisPengambilan)) {
         return res.redirect('/dashboard?msg=' + encodeURIComponent('Data pengambilan tidak lengkap.'));
+    }
+
+    const paket = await prisma.paket.findUnique({
+        where: { idPaket: id },
+        select: { idPaket: true }
+    });
+    if (!paket) {
+        return res.redirect('/dashboard?msg=' + encodeURIComponent('Paket tidak ditemukan.'));
     }
 
     try {
@@ -186,6 +220,13 @@ router.post('/paket/:id/identifikasi', async (req, res) => {
     if (!Number.isInteger(id) || !idSantri) {
         return res.redirect('/dashboard?msg=' + encodeURIComponent('Pilih santri terlebih dahulu.'));
     }
+
+    const [paket, santri] = await Promise.all([
+        prisma.paket.findUnique({ where: { idPaket: id }, select: { idPaket: true } }),
+        prisma.santri.findUnique({ where: { idSantri }, select: { idSantri: true } })
+    ]);
+    if (!paket) return res.redirect('/dashboard?msg=' + encodeURIComponent('Paket tidak ditemukan.'));
+    if (!santri) return res.redirect('/dashboard?msg=' + encodeURIComponent('Santri tidak ditemukan.'));
 
     await prisma.paket.update({
         where: { idPaket: id },

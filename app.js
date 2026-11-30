@@ -152,8 +152,8 @@ app.get('/dashboard', requireLogin, async (req, res) => {
     } catch (error) {
         console.error('Error mengambil data paket:', error);
         res.status(500).send(`
-            <h3>Terjadi Kesalahan Database:</h3>
-            <pre>${error.message}</pre>
+            <h3>Terjadi Kesalahan</h3>
+            <p>Gagal memuat data paket. Silakan coba lagi atau hubungi petugas.</p>
         `);
     }
 });
@@ -167,13 +167,17 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
     console.error(err);
     res.status(500).send(`
-        <h3>Terjadi Kesalahan Server:</h3>
-        <pre>${err.message || err}</pre>
+        <h3>Terjadi Kesalahan Server</h3>
+        <p>Silakan coba lagi nanti. Jika masalah berlanjut, hubungi petugas.</p>
     `);
 });
 
-// Jalankan Server
-const PORT = Number(process.env.PORT) || 3000;
-app.listen(PORT, () => {
-    console.log(`Server berjalan di http://localhost:${PORT}`);
-});
+// Jalankan Server hanya saat dipanggil langsung (bukan saat di-require oleh test)
+if (require.main === module) {
+    const PORT = Number(process.env.PORT) || 3000;
+    app.listen(PORT, () => {
+        console.log(`Server berjalan di http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;

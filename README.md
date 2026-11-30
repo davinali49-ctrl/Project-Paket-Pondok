@@ -102,6 +102,23 @@ status pengambilan, serta melakukan tambah/ubah/hapus paket dan pengambilan.
 - Halaman riwayat aktivitas petugas (`riwayat_aktivitas`)
 - Normalisasi relasi: `santri.id_asrama` & `paket.id_ekspedisi` (foreign key)
 
+## Diagram ERD
+
+Relasi foreign key mengikuti `database/schema.sql`.
+
+```mermaid
+erDiagram
+    PETUGAS ||--o{ PAKET : "mencatat"
+    PETUGAS ||--o{ PENGAMBILAN : "memproses"
+    PETUGAS ||--o{ PENGUMUMAN : "membuat"
+    PETUGAS ||--o{ RIWAYAT_AKTIVITAS : "memiliki"
+    ASRAMA ||--o{ SANTRI : "menampung"
+    SANTRI ||--o{ PAKET : "penerima"
+    EKSPEDISI ||--o{ PAKET : "mengirim"
+    PAKET ||--o| PENGAMBILAN : "diambil"
+    PAKET ||--o{ PENGUMUMAN : "diumumkan"
+```
+
 ## Arsitektur Data (Hybrid)
 
 Aplikasi memakai dua lapisan akses data:
@@ -152,6 +169,8 @@ routes/pengumuman.js    Pengumuman otomatis (paket belum diambil + salin WhatsAp
 routes/riwayat.js       Riwayat aktivitas petugas (SQL)
 utils/aktivitas.js      Pencatat riwayat aktivitas (SQL)
 utils/tanggal.js        Penyelaras DATETIME mysql2 <-> Prisma
+utils/validasi.js       Validasi input form
+tests/                  Test otomatis (node:test)
 views/                  Template EJS
 database/schema.sql     Skema database (struktur ternormalisasi)
 database/migrasi_normalisasi.sql  Migrasi database lama ke struktur FK

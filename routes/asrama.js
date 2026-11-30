@@ -3,6 +3,7 @@ const router = express.Router();
 const prisma = require('../config/prisma');
 const { requireLogin } = require('../middleware/auth');
 const { logAktivitas } = require('../utils/aktivitas');
+const { teks, kapasitas, noHp, pertama } = require('../utils/validasi');
 
 // Semua route asrama hanya boleh diakses setelah login
 router.use(requireLogin);
@@ -15,6 +16,17 @@ function ambilNilai(body) {
         kapasitas: body.kapasitas ? Number(body.kapasitas) || null : null,
         keterangan: (body.keterangan || '').trim()
     };
+}
+
+function validasiForm(nilai) {
+    const kap = kapasitas(nilai.kapasitas);
+    return pertama(
+        teks(nilai.nama_asrama, { nama: 'Nama asrama', max: 100, wajib: true }),
+        teks(nilai.pembimbing_asrama, { nama: 'Pembimbing asrama', max: 100 }),
+        noHp(nilai.no_hp_pembimbing, 'No. HP pembimbing'),
+        kap.error,
+        teks(nilai.keterangan, { nama: 'Keterangan', max: 1000 })
+    );
 }
 
 function keDataAsrama(asrama) {
@@ -55,9 +67,10 @@ router.get('/asrama/tambah', (req, res) => {
 router.post('/asrama', async (req, res) => {
     const nilai = ambilNilai(req.body);
 
-    if (!nilai.nama_asrama) {
+    const error = validasiForm(nilai);
+    if (error) {
         return res.status(400).render('asrama/form', {
-            mode: 'tambah', asrama: null, error: 'Nama asrama wajib diisi.', nilai
+            mode: 'tambah', asrama: null, error, nilai
         });
     }
 
@@ -103,9 +116,10 @@ router.post('/asrama/:id', async (req, res) => {
 
     const nilai = ambilNilai(req.body);
 
-    if (!nilai.nama_asrama) {
+    const error = validasiForm(nilai);
+    if (error) {
         return res.status(400).render('asrama/form', {
-            mode: 'edit', asrama: { id_asrama: id, ...nilai }, error: 'Nama asrama wajib diisi.', nilai
+            mode: 'edit', asrama: { id_asrama: id, ...nilai }, error, nilai
         });
     }
 
