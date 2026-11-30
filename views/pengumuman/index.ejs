@@ -61,7 +61,7 @@
                             <td><%= formatTanggalWaktu(item.tanggal_diterima) %></td>
                             <td>
                                 <div class="actions">
-                                    <button type="button" class="btn btn-success btn-sm" onclick="bukaModal(<%= item.id_paket %>)">Tandai Diambil</button>
+                                    <button type="button" class="btn btn-success btn-sm" data-id-paket="<%= item.id_paket %>" onclick="bukaModal(this.dataset.idPaket)">Tandai Diambil</button>
                                 </div>
                             </td>
                         </tr>

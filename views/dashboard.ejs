@@ -91,10 +91,10 @@
                                 <div class="actions">
                                     <a href="/paket/<%= item.id_paket %>/edit" class="btn btn-warning btn-sm">Edit</a>
                                     <% if (!item.id_santri) { %>
-                                        <button type="button" class="btn btn-primary btn-sm" onclick="bukaIdentifikasi(<%= item.id_paket %>)">Identifikasi</button>
+                                        <button type="button" class="btn btn-primary btn-sm" data-id-paket="<%= item.id_paket %>" onclick="bukaIdentifikasi(this.dataset.idPaket)">Identifikasi</button>
                                     <% } %>
                                     <% if (item.status_paket === 'BELUM DIAMBIL') { %>
-                                        <button type="button" class="btn btn-success btn-sm" onclick="bukaModal(<%= item.id_paket %>)">Tandai Diambil</button>
+                                        <button type="button" class="btn btn-success btn-sm" data-id-paket="<%= item.id_paket %>" onclick="bukaModal(this.dataset.idPaket)">Tandai Diambil</button>
                                     <% } else { %>
                                         <form method="POST" action="/paket/<%= item.id_paket %>/batal-ambil" onsubmit="return confirm('Batalkan status diambil paket <%= item.no_resi ? item.no_resi : item.id_paket %>?');">
                                             <button type="submit" class="btn btn-secondary btn-sm">Batal Diambil</button>
@@ -151,7 +151,7 @@
         <form method="POST" id="form-identifikasi" action="">
             <div class="form-group">
                 <label for="id_santri_identifikasi">Santri Pemilik</label>
-                <select name="id_santri" required>
+                <select id="id_santri_identifikasi" name="id_santri" required>
                     <option value="">— Pilih Santri —</option>
                     <% santri.forEach(s => { %>
                         <option value="<%= s.id_santri %>"><%= s.nama_santri %> (<%= s.nama_asrama %>)</option>

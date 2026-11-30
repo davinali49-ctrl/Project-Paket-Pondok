@@ -25,7 +25,7 @@
                     <select id="ekspedisi" name="ekspedisi" required>
                         <option value="">— Pilih Ekspedisi —</option>
                         <% ekspedisi.forEach(e => { %>
-                            <option value="<%= e.id_ekspedisi %>" <%= String(isi.ekspedisi) === String(e.id_ekspedisi) ? 'selected' : '' %>>
+                            <option value="<%= e.id_ekspedisi %>" <%= String(isi.ekspedisi || isi.id_ekspedisi) === String(e.id_ekspedisi) ? 'selected' : '' %>>
                                 <%= e.nama_ekspedisi %>
                             </option>
                         <% }) %>

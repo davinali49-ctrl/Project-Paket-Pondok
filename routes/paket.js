@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../config/database');
+const prisma = require('../config/prisma');
 const { requireLogin } = require('../middleware/auth');
 const { logAktivitas } = require('../utils/aktivitas');
+const { datePrismaDariInput, datePrismaSekarang, dateLokalDariPrisma } = require('../utils/tanggal');
 
 // Semua route paket hanya boleh diakses setelah login
 router.use(requireLogin);
@@ -11,15 +12,25 @@ const JENIS_PENGAMBILAN = ['AMBIL_SENDIRI', 'DIWAKILKAN'];
 
 // Data pendukung untuk form: daftar santri & daftar ekspedisi (tabel master)
 async function dataForm() {
-    const [santri] = await db.execute(`
-        SELECT s.id_santri, s.nama_santri, a.nama_asrama
-        FROM santri s
-        LEFT JOIN asrama a ON s.id_asrama = a.id_asrama
-        ORDER BY s.nama_santri ASC
-    `);
-    const [ekspedisi] = await db.execute(
-        'SELECT id_ekspedisi, nama_ekspedisi FROM ekspedisi ORDER BY nama_ekspedisi ASC'
-    );
+    const daftarSantri = await prisma.santri.findMany({
+        orderBy: { namaSantri: 'asc' },
+        include: { asrama: true }
+    });
+    const santri = daftarSantri.map((s) => ({
+        id_santri: s.idSantri,
+        nama_santri: s.namaSantri,
+        nama_asrama: s.asrama ? s.asrama.namaAsrama : '-'
+    }));
+
+    const daftarEkspedisi = await prisma.ekspedisi.findMany({
+        select: { idEkspedisi: true, namaEkspedisi: true },
+        orderBy: { namaEkspedisi: 'asc' }
+    });
+    const ekspedisi = daftarEkspedisi.map((e) => ({
+        id_ekspedisi: e.idEkspedisi,
+        nama_ekspedisi: e.namaEkspedisi
+    }));
+
     return { santri, ekspedisi };
 }
 
@@ -39,6 +50,19 @@ function cekValidasi(nilai) {
     if (!nilai.ekspedisi) return 'Ekspedisi wajib diisi.';
     if (!nilai.tanggal_diterima) return 'Tanggal diterima wajib diisi.';
     return null;
+}
+
+function keDataPaket(paket) {
+    return {
+        id_paket: paket.idPaket,
+        no_resi: paket.noResi,
+        nama_pada_paket: paket.namaPadaPaket,
+        id_santri: paket.idSantri,
+        id_petugas: paket.idPetugas,
+        id_ekspedisi: paket.idEkspedisi,
+        tanggal_diterima: dateLokalDariPrisma(paket.tanggalDiterima),
+        keterangan: paket.keterangan
+    };
 }
 
 // Form Tambah Paket
@@ -61,21 +85,19 @@ router.post('/paket', async (req, res) => {
 
     const idSantri = nilai.id_santri ? Number(nilai.id_santri) || null : null;
     const idEkspedisi = Number(nilai.ekspedisi);
-    const [hasil] = await db.execute(
-        `INSERT INTO paket (no_resi, nama_pada_paket, id_santri, id_petugas, id_ekspedisi, tanggal_diterima, keterangan)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-            nilai.no_resi || null,
-            nilai.nama_pada_paket,
+    const hasil = await prisma.paket.create({
+        data: {
+            noResi: nilai.no_resi || null,
+            namaPadaPaket: nilai.nama_pada_paket,
             idSantri,
-            req.session.id_petugas,
+            idPetugas: req.session.id_petugas,
             idEkspedisi,
-            nilai.tanggal_diterima,
-            nilai.keterangan || null
-        ]
-    );
+            tanggalDiterima: datePrismaDariInput(nilai.tanggal_diterima),
+            keterangan: nilai.keterangan || null
+        }
+    });
 
-    await logAktivitas(req.session.id_petugas, 'TAMBAH_PAKET', `Menambahkan paket #${hasil.insertId} untuk "${nilai.nama_pada_paket}"`, 'PAKET');
+    await logAktivitas(req.session.id_petugas, 'TAMBAH_PAKET', `Menambahkan paket #${hasil.idPaket} untuk "${nilai.nama_pada_paket}"`, 'PAKET');
     res.redirect('/dashboard?msg=' + encodeURIComponent('Paket berhasil ditambahkan.'));
 });
 
@@ -84,11 +106,11 @@ router.get('/paket/:id/edit', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.redirect('/dashboard');
 
-    const [rows] = await db.execute('SELECT * FROM paket WHERE id_paket = ?', [id]);
-    if (rows.length === 0) return res.status(404).send('Paket tidak ditemukan.');
+    const paket = await prisma.paket.findUnique({ where: { idPaket: id } });
+    if (!paket) return res.status(404).send('Paket tidak ditemukan.');
 
     const { santri, ekspedisi } = await dataForm();
-    res.render('paket/form', { mode: 'edit', paket: rows[0], santri, ekspedisi, error: null, nilai: null });
+    res.render('paket/form', { mode: 'edit', paket: keDataPaket(paket), santri, ekspedisi, error: null, nilai: null });
 });
 
 // Proses Ubah Paket
@@ -110,20 +132,17 @@ router.post('/paket/:id', async (req, res) => {
 
     const idSantri = nilai.id_santri ? Number(nilai.id_santri) || null : null;
     const idEkspedisi = Number(nilai.ekspedisi);
-    await db.execute(
-        `UPDATE paket
-         SET no_resi = ?, nama_pada_paket = ?, id_santri = ?, id_ekspedisi = ?, tanggal_diterima = ?, keterangan = ?
-         WHERE id_paket = ?`,
-        [
-            nilai.no_resi || null,
-            nilai.nama_pada_paket,
+    await prisma.paket.update({
+        where: { idPaket: id },
+        data: {
+            noResi: nilai.no_resi || null,
+            namaPadaPaket: nilai.nama_pada_paket,
             idSantri,
             idEkspedisi,
-            nilai.tanggal_diterima,
-            nilai.keterangan || null,
-            id
-        ]
-    );
+            tanggalDiterima: datePrismaDariInput(nilai.tanggal_diterima),
+            keterangan: nilai.keterangan || null
+        }
+    });
 
     await logAktivitas(req.session.id_petugas, 'UBAH_PAKET', `Mengubah paket #${id}`, 'PAKET');
     res.redirect('/dashboard?msg=' + encodeURIComponent('Paket berhasil diubah.'));
@@ -140,15 +159,19 @@ router.post('/paket/:id/ambil', async (req, res) => {
     }
 
     try {
-        await db.execute(
-            `INSERT INTO pengambilan (id_paket, id_petugas, nama_pengambil, jenis_pengambilan, tanggal_diambil)
-             VALUES (?, ?, ?, ?, NOW())`,
-            [id, req.session.id_petugas, namaPengambil, jenisPengambilan]
-        );
+        await prisma.pengambilan.create({
+            data: {
+                idPaket: id,
+                idPetugas: req.session.id_petugas,
+                namaPengambil,
+                jenisPengambilan,
+                tanggalDiambil: datePrismaSekarang()
+            }
+        });
         await logAktivitas(req.session.id_petugas, 'TANDAI_DIAMBIL', `Paket #${id} diambil oleh ${namaPengambil} (${jenisPengambilan})`, 'PENGAMBILAN');
         res.redirect('/dashboard?msg=' + encodeURIComponent('Paket berhasil ditandai sudah diambil.'));
     } catch (error) {
-        if (error.code === 'ER_DUP_ENTRY') {
+        if (error.code === 'P2002') {
             return res.redirect('/dashboard?msg=' + encodeURIComponent('Paket ini sudah tercatat diambil.'));
         }
         throw error;
@@ -164,7 +187,10 @@ router.post('/paket/:id/identifikasi', async (req, res) => {
         return res.redirect('/dashboard?msg=' + encodeURIComponent('Pilih santri terlebih dahulu.'));
     }
 
-    await db.execute('UPDATE paket SET id_santri = ? WHERE id_paket = ?', [idSantri, id]);
+    await prisma.paket.update({
+        where: { idPaket: id },
+        data: { idSantri }
+    });
     await logAktivitas(req.session.id_petugas, 'IDENTIFIKASI_PENERIMA', `Paket #${id} dihubungkan ke santri #${idSantri}`, 'PAKET');
     res.redirect('/dashboard?msg=' + encodeURIComponent('Paket berhasil dihubungkan ke santri.'));
 });
@@ -174,10 +200,10 @@ router.post('/paket/:id/batal-ambil', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.redirect('/dashboard');
 
-    const [hasil] = await db.execute('DELETE FROM pengambilan WHERE id_paket = ?', [id]);
+    const hasil = await prisma.pengambilan.deleteMany({ where: { idPaket: id } });
     await logAktivitas(req.session.id_petugas, 'BATAL_DIAMBIL', `Membatalkan status diambil paket #${id}`, 'PENGAMBILAN');
 
-    if (hasil.affectedRows === 0) {
+    if (hasil.count === 0) {
         return res.redirect('/dashboard?msg=' + encodeURIComponent('Paket tidak punya catatan diambil.'));
     }
     res.redirect('/dashboard?msg=' + encodeURIComponent('Status pengambilan paket dibatalkan.'));
@@ -188,11 +214,11 @@ router.post('/paket/:id/hapus', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.redirect('/dashboard');
 
-    await db.execute('DELETE FROM pengambilan WHERE id_paket = ?', [id]);
-    const [hasil] = await db.execute('DELETE FROM paket WHERE id_paket = ?', [id]);
+    await prisma.pengambilan.deleteMany({ where: { idPaket: id } });
+    const hasil = await prisma.paket.deleteMany({ where: { idPaket: id } });
 
     await logAktivitas(req.session.id_petugas, 'HAPUS_PAKET', `Menghapus paket #${id}`, 'PAKET');
-    if (hasil.affectedRows === 0) {
+    if (hasil.count === 0) {
         return res.redirect('/dashboard?msg=' + encodeURIComponent('Paket tidak ditemukan.'));
     }
     res.redirect('/dashboard?msg=' + encodeURIComponent('Paket berhasil dihapus.'));

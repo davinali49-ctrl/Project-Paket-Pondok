@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum StatusAktif {
+  AKTIF
+  NONAKTIF
+}
+
+enum JenisKelamin {
+  L
+  P
+}
+
+enum JenisPengambilan {
+  AMBIL_SENDIRI
+  DIWAKILKAN
+}
+
+enum StatusPengumuman {
+  TERKIRIM
+  SELESAI
+}
+
+model Asrama {
+  idAsrama         Int      @id @default(autoincrement()) @map("id_asrama")
+  namaAsrama       String   @map("nama_asrama") @db.VarChar(100)
+  pembimbingAsrama String?  @map("pembimbing_asrama") @db.VarChar(100)
+  noHpPembimbing   String?  @map("no_hp_pembimbing") @db.VarChar(20)
+  kapasitas        Int?     @db.Int
+  keterangan       String?  @db.Text
+  santri           Santri[]
+
+  @@map("asrama")
+}
+
+model Ekspedisi {
+  idEkspedisi   Int         @id @default(autoincrement()) @map("id_ekspedisi")
+  namaEkspedisi String      @map("nama_ekspedisi") @db.VarChar(100)
+  noTelepon     String?     @map("no_telepon") @db.VarChar(20)
+  alamat        String?     @db.Text
+  keterangan    String?     @db.Text
+  statusAktif   StatusAktif @default(AKTIF) @map("status_aktif")
+  paket         Paket[]
+
+  @@map("ekspedisi")
+}
+
+model Petugas {
+  idPetugas        Int                @id @default(autoincrement()) @map("id_petugas")
+  namaPetugas      String             @map("nama_petugas") @db.VarChar(100)
+  username         String             @unique(map: "username") @db.VarChar(50)
+  password         String             @db.VarChar(255)
+  noHp             String?            @map("no_hp") @db.VarChar(20)
+  statusAktif      StatusAktif        @default(AKTIF) @map("status_aktif")
+  paket            Paket[]
+  pengambilan      Pengambilan[]
+  pengumuman       Pengumuman[]
+  riwayatAktivitas RiwayatAktivitas[]
+
+  @@map("petugas")
+}
+
+model Santri {
+  idSantri     Int           @id @default(autoincrement()) @map("id_santri")
+  namaSantri   String        @map("nama_santri") @db.VarChar(100)
+  idAsrama     Int           @map("id_asrama")
+  noHp         String?       @map("no_hp") @db.VarChar(20)
+  jenisKelamin JenisKelamin? @map("jenis_kelamin")
+  keterangan   String?       @db.Text
+  asrama       Asrama        @relation(fields: [idAsrama], references: [idAsrama])
+  paket        Paket[]
+
+  @@index([idAsrama], map: "id_asrama")
+  @@map("santri")
+}
+
+model Paket {
+  idPaket         Int               @id @default(autoincrement()) @map("id_paket")
+  noResi          String?           @map("no_resi") @db.VarChar(100)
+  namaPadaPaket   String            @map("nama_pada_paket") @db.VarChar(100)
+  idSantri        Int?              @map("id_santri")
+  idPetugas       Int               @map("id_petugas")
+  idEkspedisi     Int               @map("id_ekspedisi")
+  tanggalDiterima DateTime          @map("tanggal_diterima") @db.DateTime(0)
+  keterangan      String?           @db.Text
+  santri          Santri?           @relation(fields: [idSantri], references: [idSantri])
+  petugas         Petugas           @relation(fields: [idPetugas], references: [idPetugas])
+  ekspedisi       Ekspedisi         @relation(fields: [idEkspedisi], references: [idEkspedisi])
+  pengambilan     Pengambilan?
+  pengumuman      Pengumuman[]
+
+  @@index([idSantri], map: "id_santri")
+  @@index([idPetugas], map: "id_petugas")
+  @@index([idEkspedisi], map: "id_ekspedisi")
+  @@map("paket")
+}
+
+model Pengambilan {
+  idPengambilan    Int              @id @default(autoincrement()) @map("id_pengambilan")
+  idPaket          Int              @unique(map: "id_paket") @map("id_paket")
+  idPetugas        Int?             @map("id_petugas")
+  namaPengambil    String           @map("nama_pengambil") @db.VarChar(100)
+  jenisPengambilan JenisPengambilan @map("jenis_pengambilan")
+  tanggalDiambil   DateTime         @map("tanggal_diambil") @db.DateTime(0)
+  paket            Paket            @relation(fields: [idPaket], references: [idPaket])
+  petugas          Petugas?         @relation(fields: [idPetugas], references: [idPetugas])
+
+  @@index([idPetugas], map: "id_petugas")
+  @@map("pengambilan")
+}
+
+model Pengumuman {
+  idPengumuman      Int               @id @default(autoincrement()) @map("id_pengumuman")
+  idPaket           Int               @map("id_paket")
+  idPetugas         Int?              @map("id_petugas")
+  isiPengumuman     String            @map("isi_pengumuman") @db.Text
+  tanggalPengumuman DateTime?         @default(now()) @map("tanggal_pengumuman") @db.DateTime(0)
+  statusPengumuman  StatusPengumuman  @default(TERKIRIM) @map("status_pengumuman")
+  paket             Paket             @relation(fields: [idPaket], references: [idPaket], onDelete: Cascade)
+  petugas           Petugas?          @relation(fields: [idPetugas], references: [idPetugas])
+
+  @@index([idPaket], map: "id_paket")
+  @@index([idPetugas], map: "id_petugas")
+  @@map("pengumuman")
+}
+
+model RiwayatAktivitas {
+  idRiwayat        Int       @id @default(autoincrement()) @map("id_riwayat")
+  idPetugas        Int       @map("id_petugas")
+  modul            String?   @db.VarChar(50)
+  aktivitas        String    @db.VarChar(255)
+  tanggalAktivitas DateTime? @default(now()) @map("tanggal_aktivitas") @db.DateTime(0)
+  keterangan       String?   @db.Text
+  petugas          Petugas   @relation(fields: [idPetugas], references: [idPetugas], onDelete: Cascade)
+
+  @@index([idPetugas], map: "id_petugas")
+  @@map("riwayat_aktivitas")
+}
+

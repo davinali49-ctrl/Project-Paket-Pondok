@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../config/database');
+const prisma = require('../config/prisma');
 const { requireLogin } = require('../middleware/auth');
 const { logAktivitas } = require('../utils/aktivitas');
 
@@ -17,22 +17,27 @@ function ambilNilai(body) {
     };
 }
 
+function keDataAsrama(asrama) {
+    return {
+        id_asrama: asrama.idAsrama,
+        nama_asrama: asrama.namaAsrama,
+        pembimbing_asrama: asrama.pembimbingAsrama,
+        no_hp_pembimbing: asrama.noHpPembimbing,
+        kapasitas: asrama.kapasitas,
+        keterangan: asrama.keterangan
+    };
+}
+
 // Daftar Asrama (beserta jumlah santri)
 router.get('/asrama', async (req, res) => {
-    const [asrama] = await db.execute(`
-        SELECT
-            a.id_asrama,
-            a.nama_asrama,
-            a.pembimbing_asrama,
-            a.no_hp_pembimbing,
-            a.kapasitas,
-            a.keterangan,
-            COUNT(s.id_santri) AS jumlah_santri
-        FROM asrama a
-        LEFT JOIN santri s ON s.id_asrama = a.id_asrama
-        GROUP BY a.id_asrama, a.nama_asrama, a.pembimbing_asrama, a.no_hp_pembimbing, a.kapasitas, a.keterangan
-        ORDER BY a.nama_asrama ASC
-    `);
+    const daftarAsrama = await prisma.asrama.findMany({
+        orderBy: { namaAsrama: 'asc' },
+        include: { _count: { select: { santri: true } } }
+    });
+    const asrama = daftarAsrama.map((item) => ({
+        ...keDataAsrama(item),
+        jumlah_santri: item._count.santri
+    }));
 
     res.render('asrama/index', {
         asrama,
@@ -56,22 +61,27 @@ router.post('/asrama', async (req, res) => {
         });
     }
 
-    const [duplikat] = await db.execute(
-        'SELECT id_asrama FROM asrama WHERE nama_asrama = ?',
-        [nilai.nama_asrama]
-    );
-    if (duplikat.length > 0) {
+    const duplikat = await prisma.asrama.findFirst({
+        where: { namaAsrama: nilai.nama_asrama },
+        select: { idAsrama: true }
+    });
+    if (duplikat) {
         return res.status(400).render('asrama/form', {
             mode: 'tambah', asrama: null, error: 'Nama asrama sudah ada.', nilai
         });
     }
 
-    const [hasil] = await db.execute(
-        'INSERT INTO asrama (nama_asrama, pembimbing_asrama, no_hp_pembimbing, kapasitas, keterangan) VALUES (?, ?, ?, ?, ?)',
-        [nilai.nama_asrama, nilai.pembimbing_asrama || null, nilai.no_hp_pembimbing || null, nilai.kapasitas, nilai.keterangan || null]
-    );
+    const hasil = await prisma.asrama.create({
+        data: {
+            namaAsrama: nilai.nama_asrama,
+            pembimbingAsrama: nilai.pembimbing_asrama || null,
+            noHpPembimbing: nilai.no_hp_pembimbing || null,
+            kapasitas: nilai.kapasitas,
+            keterangan: nilai.keterangan || null
+        }
+    });
 
-    await logAktivitas(req.session.id_petugas, 'TAMBAH_ASRAMA', `Menambahkan asrama "${nilai.nama_asrama}" (#${hasil.insertId})`, 'ASRAMA');
+    await logAktivitas(req.session.id_petugas, 'TAMBAH_ASRAMA', `Menambahkan asrama "${nilai.nama_asrama}" (#${hasil.idAsrama})`, 'ASRAMA');
     res.redirect('/asrama?msg=' + encodeURIComponent('Asrama berhasil ditambahkan.'));
 });
 
@@ -80,10 +90,10 @@ router.get('/asrama/:id/edit', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.redirect('/asrama');
 
-    const [rows] = await db.execute('SELECT * FROM asrama WHERE id_asrama = ?', [id]);
-    if (rows.length === 0) return res.status(404).send('Asrama tidak ditemukan.');
+    const asrama = await prisma.asrama.findUnique({ where: { idAsrama: id } });
+    if (!asrama) return res.status(404).send('Asrama tidak ditemukan.');
 
-    res.render('asrama/form', { mode: 'edit', asrama: rows[0], error: null, nilai: null });
+    res.render('asrama/form', { mode: 'edit', asrama: keDataAsrama(asrama), error: null, nilai: null });
 });
 
 // Proses Ubah Asrama (ganti nama / keterangan)
@@ -99,20 +109,26 @@ router.post('/asrama/:id', async (req, res) => {
         });
     }
 
-    const [duplikat] = await db.execute(
-        'SELECT id_asrama FROM asrama WHERE nama_asrama = ? AND id_asrama <> ?',
-        [nilai.nama_asrama, id]
-    );
-    if (duplikat.length > 0) {
+    const duplikat = await prisma.asrama.findFirst({
+        where: { namaAsrama: nilai.nama_asrama, idAsrama: { not: id } },
+        select: { idAsrama: true }
+    });
+    if (duplikat) {
         return res.status(400).render('asrama/form', {
             mode: 'edit', asrama: { id_asrama: id, ...nilai }, error: 'Nama asrama sudah dipakai.', nilai
         });
     }
 
-    await db.execute(
-        'UPDATE asrama SET nama_asrama = ?, pembimbing_asrama = ?, no_hp_pembimbing = ?, kapasitas = ?, keterangan = ? WHERE id_asrama = ?',
-        [nilai.nama_asrama, nilai.pembimbing_asrama || null, nilai.no_hp_pembimbing || null, nilai.kapasitas, nilai.keterangan || null, id]
-    );
+    await prisma.asrama.update({
+        where: { idAsrama: id },
+        data: {
+            namaAsrama: nilai.nama_asrama,
+            pembimbingAsrama: nilai.pembimbing_asrama || null,
+            noHpPembimbing: nilai.no_hp_pembimbing || null,
+            kapasitas: nilai.kapasitas,
+            keterangan: nilai.keterangan || null
+        }
+    });
 
     await logAktivitas(req.session.id_petugas, 'UBAH_ASRAMA', `Mengubah asrama #${id} menjadi "${nilai.nama_asrama}"`, 'ASRAMA');
     res.redirect('/asrama?msg=' + encodeURIComponent('Asrama berhasil diubah.'));
@@ -123,18 +139,15 @@ router.post('/asrama/:id/hapus', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.redirect('/asrama');
 
-    const [santriTerkait] = await db.execute(
-        'SELECT COUNT(*) AS jumlah FROM santri WHERE id_asrama = ?',
-        [id]
-    );
-    if (santriTerkait[0].jumlah > 0) {
+    const jumlahSantri = await prisma.santri.count({ where: { idAsrama: id } });
+    if (jumlahSantri > 0) {
         return res.redirect('/asrama?error=' + encodeURIComponent(
-            `Asrama ini masih ditempati ${santriTerkait[0].jumlah} santri. Pindahkan/ubah asrama santri terlebih dahulu.`
+            `Asrama ini masih ditempati ${jumlahSantri} santri. Pindahkan/ubah asrama santri terlebih dahulu.`
         ));
     }
 
-    const [hasil] = await db.execute('DELETE FROM asrama WHERE id_asrama = ?', [id]);
-    if (hasil.affectedRows === 0) {
+    const hasil = await prisma.asrama.deleteMany({ where: { idAsrama: id } });
+    if (hasil.count === 0) {
         return res.redirect('/asrama?error=' + encodeURIComponent('Asrama tidak ditemukan.'));
     }
 
