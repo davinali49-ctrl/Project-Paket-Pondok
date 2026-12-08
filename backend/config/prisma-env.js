@@ -1,4 +1,5 @@
-require('dotenv').config({ quiet: true });
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
 // Prisma CLI dan Prisma Client sama-sama membaca DATABASE_URL.
 // Jika pengguna masih memakai konfigurasi DB_* lama, turunkan URL dari sana

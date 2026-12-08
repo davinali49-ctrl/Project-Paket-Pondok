@@ -1,0 +1,66 @@
+<%- include('../partials/head', { judul: 'Preview Import Santri' }) %>
+<%- include('../partials/navbar') %>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h3>Preview Import Santri</h3>
+            <a href="/santri/import" class="btn btn-secondary">← Ubah Data</a>
+        </div>
+
+        <div class="alert alert-success">
+            Total <strong><%= ringkasan.total %></strong> baris:
+            <%= ringkasan.valid %> bisa disimpan,
+            <%= ringkasan.duplikat_db %> duplikat database,
+            <%= ringkasan.duplikat_file %> duplikat dalam file,
+            <%= ringkasan.error %> error.
+            Mode duplikat: <strong><%= modeDuplikat === 'perbarui' ? 'Perbarui' : 'Lewati' %></strong>.
+        </div>
+
+        <% if (ringkasan.valid + ringkasan.duplikat_db === 0) { %>
+            <div class="alert alert-error">Tidak ada baris yang bisa disimpan. Perbaiki data lalu coba lagi.</div>
+        <% } %>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Baris</th>
+                    <th>Nama Santri</th>
+                    <th>Asrama</th>
+                    <th>No. HP</th>
+                    <th>JK</th>
+                    <th>Status</th>
+                    <th>Catatan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% rows.forEach((row) => { %>
+                    <% const warna = row.status === 'valid' ? 'success' : (row.status === 'error' || row.status === 'duplikat_file' ? 'danger' : 'warning'); %>
+                    <tr>
+                        <td><%= row.baris %></td>
+                        <td><strong><%= row.nama_santri || '-' %></strong></td>
+                        <td><%= row.nama_asrama || row.asrama || '-' %></td>
+                        <td><%= row.no_hp || '-' %></td>
+                        <td><%= row.jenis_kelamin || '-' %></td>
+                        <td><span class="badge badge-<%= warna %>"><%= row.status.replace('_', ' ') %></span></td>
+                        <td><%= row.pesan.length > 0 ? row.pesan.join(' ') : '-' %></td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+
+        <form method="POST" action="/santri/import/simpan" style="margin-top: 16px;">
+            <input type="hidden" name="mode_duplikat" value="<%= modeDuplikat %>">
+            <input type="hidden" name="rows_json" value="<%= rowsJson %>">
+            <div class="actions">
+                <% if (ringkasan.valid + ringkasan.duplikat_db > 0) { %>
+                    <button type="submit" class="btn btn-primary">Simpan Semua</button>
+                <% } %>
+                <a href="/santri/import" class="btn btn-secondary">Kembali</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

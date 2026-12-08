@@ -1,0 +1,70 @@
+<%- include('../partials/head', { judul: 'Import Santri' }) %>
+<%- include('../partials/navbar') %>
+
+<div class="container">
+    <% if (msg) { %>
+        <div class="alert alert-success"><%= msg %></div>
+    <% } %>
+    <% if (error) { %>
+        <div class="alert alert-error"><%= error %></div>
+    <% } %>
+
+    <div class="card">
+        <div class="card-header">
+            <h3>Import Data Santri</h3>
+            <a href="/santri" class="btn btn-secondary">← Kembali</a>
+        </div>
+
+        <div class="alert alert-success" style="font-size: 13px;">
+            <strong>Format CSV:</strong>
+            <code>nama_santri,asrama,no_hp,jenis_kelamin,keterangan</code><br>
+            Kolom <strong>wajib</strong>: <code>nama_santri</code> dan <code>asrama</code>.
+            Asrama bisa ditulis nama lengkapnya atau ID-nya (misal: <code>Al-Hikam (atas)</code> atau <code>7</code>).
+            <a href="/santri/import/template" style="color: var(--emerald); font-weight: bold;">Unduh template CSV</a>
+        </div>
+
+        <form method="POST" action="/santri/import/preview" id="form-import">
+            <div class="form-group">
+                <label for="file_csv">1. Pilih file CSV (opsional)</label>
+                <input type="file" id="file_csv" name="file_csv" accept=".csv,text/csv,text/plain">
+                <div class="text-muted" style="font-size: 12px; margin-top: 4px;">
+                    File akan dibaca di browser lalu ditampilkan di kotak teks di bawah. Bisa juga langsung paste dari Excel.
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="teks_csv">2. Data CSV / hasil salin dari spreadsheet</label>
+                <textarea id="teks_csv" name="teks_csv" rows="10" placeholder="nama_santri,asrama,no_hp,jenis_kelamin,keterangan&#10;Ahmad Fauzi,Al-Hikam (atas),081234567890,L,"><%= nilai.teks_csv %></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="mode_duplikat">3. Jika nama santri sudah ada di asrama yang sama</label>
+                <select id="mode_duplikat" name="mode_duplikat">
+                    <option value="lewati" <%= nilai.mode_duplikat === 'lewati' ? 'selected' : '' %>>Lewati (tidak diubah)</option>
+                    <option value="perbarui" <%= nilai.mode_duplikat === 'perbarui' ? 'selected' : '' %>>Perbarui datanya</option>
+                </select>
+            </div>
+
+            <div class="actions" style="margin-top: 10px;">
+                <button type="submit" class="btn btn-primary">Preview Data</button>
+                <a href="/santri" class="btn btn-secondary">Batal</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const inputFile = document.getElementById('file_csv');
+    const areaTeks = document.getElementById('teks_csv');
+
+    inputFile.addEventListener('change', async () => {
+        const file = inputFile.files[0];
+        if (!file) return;
+        const isi = await file.text();
+        areaTeks.value = isi.replace(/^\uFEFF/, '');
+        areaTeks.focus();
+    });
+</script>
+
+</body>
+</html>

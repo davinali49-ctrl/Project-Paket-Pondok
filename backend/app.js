@@ -1,7 +1,7 @@
-require('dotenv').config({ quiet: true });
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
 const express = require('express');
 const session = require('express-session');
-const path = require('path');
 const db = require('./config/database'); // Import koneksi MySQL
 
 const authRoutes = require('./routes/auth');
@@ -16,7 +16,7 @@ const app = express();
 
 // Konfigurasi View Engine (EJS)
 app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+app.set('views', path.join(__dirname, '..', 'frontend', 'views'));
 
 // Helper tanggal untuk digunakan di dalam view EJS
 app.locals.toDatetimeLocal = (value) => {
@@ -35,7 +35,7 @@ app.locals.formatTanggalWaktu = (value) => {
 
 // Middleware Parse Form Data & Folder Statis
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'asset')));
+app.use(express.static(path.join(__dirname, '..', 'frontend', 'asset')));
 
 // Konfigurasi Session
 app.use(session({

@@ -1,0 +1,37 @@
+{
+  "name": "project-paket",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "petugas": "node reset_password.js",
+    "db:generate": "node scripts/prisma-cli.js generate",
+    "db:studio": "node scripts/prisma-cli.js studio",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davinali49-ctrl/Project-Paket-Pondok.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/davinali49-ctrl/Project-Paket-Pondok/issues"
+  },
+  "homepage": "https://github.com/davinali49-ctrl/Project-Paket-Pondok#readme",
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.4.2",
+    "ejs": "^6.0.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "mysql2": "^3.24.4"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.3"
+  }
+}
